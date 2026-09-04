@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CaloDías — Registro personal de calorías y actividad diaria con dashboard visual, base de datos de alimentos y seguimiento de objetivos.">
+  <title>CaloDías — Tu registro de calorías</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- Chart.js v4.4.7 via CDN with SRI
+       TODO(security): Update version periodically. Verify SRI hash at https://www.jsdelivr.com/package/npm/chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"
+          integrity="sha256-IGtui7APx7uix+6AykHbPp4FunvgqjWr66nP1TV/XQ4="
+          crossorigin="anonymous"></script>
+</head>
+<body>
+
+  <!-- Toast Notifications Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- ═══════════════ APP CONTAINER ═══════════════ -->
+  <div class="app-container">
+
+    <!-- Header -->
+    <header class="app-header">
+      <h1>🔥 CaloDías</h1>
+      <div class="date-display" id="date-display"></div>
+      <div class="date-nav">
+        <button class="date-nav-btn" id="date-prev-btn" aria-label="Día anterior">◀</button>
+        <button class="date-nav-btn" id="date-today-btn" aria-label="Hoy" style="width: auto; padding: 0 12px; font-size: 0.7rem; font-weight: 600;">Hoy</button>
+        <button class="date-nav-btn" id="date-next-btn" aria-label="Día siguiente">▶</button>
+      </div>
+    </header>
+
+    <!-- ═══════ VIEW: Dashboard ═══════ -->
+    <section class="view active" id="view-dashboard">
+
+      <!-- Progress Ring -->
+      <div class="progress-ring-container">
+        <div class="progress-ring-wrapper">
+          <svg class="progress-ring" viewBox="0 0 200 200">
+            <defs>
+              <linearGradient id="progressGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#00d4aa"/>
+                <stop offset="100%" stop-color="#00b4d8"/>
+              </linearGradient>
+            </defs>
+            <circle class="progress-ring-bg" cx="100" cy="100" r="85"/>
+            <circle class="progress-ring-fill" cx="100" cy="100" r="85"
+                    stroke-dasharray="534.07" stroke-dashoffset="534.07" id="progress-ring-circle"/>
+          </svg>
+          <div class="progress-ring-center">
+            <div class="progress-ring-value" id="progress-cal-value">0</div>
+            <div class="progress-ring-label">kcal consumidas</div>
+            <div class="progress-ring-sublabel" id="progress-remaining">de 2000 kcal</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats Row -->
+      <div class="stats-row">
+        <div class="stat-card consumed">
+          <div class="stat-icon">🍽️</div>
+          <div class="stat-value" id="stat-consumed">0</div>
+          <div class="stat-label">Consumidas</div>
+        </div>
+        <div class="stat-card burned">
+          <div class="stat-icon">🔥</div>
+          <div class="stat-value" id="stat-burned">0</div>
+          <div class="stat-label">Quemadas</div>
+        </div>
+        <div class="stat-card balance">
+          <div class="stat-icon">⚖️</div>
+          <div class="stat-value" id="stat-balance">0</div>
+          <div class="stat-label">Balance</div>
+        </div>
+      </div>
+
+      <!-- Goal Setting -->
+      <div class="goal-setting">
+        <label for="goal-input">🎯 Objetivo diario:</label>
+        <input type="number" class="goal-input" id="goal-input" value="2000" min="500" max="10000" step="50">
+        <span class="goal-unit">kcal</span>
+      </div>
+
+      <!-- Today's meals list -->
+      <div class="list-section">
+        <div class="list-section-title">🍽️ Comidas de hoy</div>
+        <div id="dashboard-meals-list"></div>
+      </div>
+
+      <!-- Today's activities list -->
+      <div class="list-section mt-md">
+        <div class="list-section-title">🏃 Actividad de hoy</div>
+        <div id="dashboard-activities-list"></div>
+      </div>
+    </section>
+
+    <!-- ═══════ VIEW: Comidas ═══════ -->
+    <section class="view" id="view-meals">
+      <div class="card">
+        <div class="card-title">Categoría de comida</div>
+        <div class="meal-cat-tabs" id="meal-cat-tabs"></div>
+      </div>
+
+      <!-- Search -->
+      <div class="search-container">
+        <span class="search-icon">🔍</span>
+        <input type="text" class="search-input" id="food-search-input"
+               placeholder="Buscar alimento..." autocomplete="off">
+      </div>
+
+      <!-- Category Filters -->
+      <div class="category-filters" id="category-filters"></div>
+
+      <!-- Search Results -->
+      <div class="food-results" id="food-results"></div>
+
+      <!-- Custom food toggle -->
+      <div class="text-center">
+        <button class="toggle-custom-btn" id="toggle-custom-food-btn">
+          + Añadir alimento personalizado
+        </button>
+      </div>
+
+      <!-- Custom Food Form (hidden by default) -->
+      <div class="custom-food-form hidden" id="custom-food-form">
+        <div class="card-title">Alimento personalizado</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="custom-food-name">Nombre</label>
+            <input type="text" class="form-input" id="custom-food-name" placeholder="Ej: Ensalada mixta">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="custom-food-cals">Calorías</label>
+            <input type="number" class="form-input" id="custom-food-cals" placeholder="kcal" min="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="custom-food-portion">Porción</label>
+            <input type="text" class="form-input" id="custom-food-portion" placeholder="Ej: 1 plato">
+          </div>
+        </div>
+        <button class="btn btn-primary btn-full mt-sm" id="add-custom-food-btn">Añadir</button>
+      </div>
+    </section>
+
+    <!-- ═══════ VIEW: Actividad ═══════ -->
+    <section class="view" id="view-activity">
+      <div class="card">
+        <div class="card-title">Elige una actividad</div>
+        <div class="activity-grid" id="activity-grid"></div>
+      </div>
+
+      <!-- Activity Form (shown when activity selected) -->
+      <div class="activity-form hidden" id="activity-form">
+        <div class="activity-form-header">
+          <span class="activity-form-emoji" id="activity-form-emoji"></span>
+          <span class="activity-form-name" id="activity-form-name"></span>
+        </div>
+
+        <div class="duration-slider-container">
+          <div class="duration-display">
+            <span class="duration-value" id="duration-value">30</span>
+            <span class="duration-unit">minutos</span>
+          </div>
+          <input type="range" class="duration-slider" id="duration-slider"
+                 min="5" max="180" value="30" step="5">
+        </div>
+
+        <div class="calories-estimate" id="calories-estimate">
+          Quemarás aprox. <strong>0</strong> kcal
+        </div>
+
+        <button class="btn btn-primary btn-full" id="add-activity-btn">Registrar actividad</button>
+      </div>
+
+      <!-- Today's activities -->
+      <div class="list-section mt-md">
+        <div class="list-section-title">Actividades registradas</div>
+        <div id="activity-list"></div>
+      </div>
+    </section>
+
+    <!-- ═══════ VIEW: Historial ═══════ -->
+    <section class="view" id="view-history">
+      <!-- Range Tabs -->
+      <div class="history-range-tabs">
+        <button class="history-range-tab active" data-range="week" id="history-tab-week">Semana</button>
+        <button class="history-range-tab" data-range="month" id="history-tab-month">Mes</button>
+      </div>
+
+      <!-- Charts -->
+      <div class="chart-container">
+        <div class="card-title">Calorías por día</div>
+        <canvas id="chart-calories"></canvas>
+      </div>
+
+      <div class="chart-container">
+        <div class="card-title">Actividad (kcal quemadas)</div>
+        <canvas id="chart-activity"></canvas>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="history-stats" id="history-stats">
+        <div class="history-stat">
+          <div class="history-stat-value" id="hist-avg">0</div>
+          <div class="history-stat-label">Promedio diario</div>
+        </div>
+        <div class="history-stat">
+          <div class="history-stat-value" id="hist-best">0</div>
+          <div class="history-stat-label">Mejor día</div>
+        </div>
+        <div class="history-stat">
+          <div class="history-stat-value" id="hist-total">0</div>
+          <div class="history-stat-label">Total consumidas</div>
+        </div>
+        <div class="history-stat">
+          <div class="history-stat-value" id="hist-burned-total">0</div>
+          <div class="history-stat-label">Total quemadas</div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ═══════════════ BOTTOM NAV ═══════════════ -->
+  <nav class="bottom-nav" aria-label="Navegación principal">
+    <div class="bottom-nav-inner">
+      <button class="nav-tab active" data-view="dashboard" id="nav-dashboard">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Dashboard</span>
+      </button>
+      <button class="nav-tab" data-view="meals" id="nav-meals">
+        <span class="nav-icon">🍽️</span>
+        <span class="nav-label">Comidas</span>
+      </button>
+      <button class="nav-tab" data-view="activity" id="nav-activity">
+        <span class="nav-icon">🏃</span>
+        <span class="nav-label">Actividad</span>
+      </button>
+      <button class="nav-tab" data-view="history" id="nav-history">
+        <span class="nav-icon">📅</span>
+        <span class="nav-label">Historial</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ═══════════════ MODAL: Portion ═══════════════ -->
+  <div class="modal-overlay" id="portion-modal">
+    <div class="modal-content">
+      <div class="modal-handle"></div>
+      <div class="modal-title" id="modal-food-title"></div>
+      <div class="portion-label" id="modal-food-portion"></div>
+      <div class="portion-controls">
+        <button class="portion-btn" id="portion-minus" aria-label="Menos porciones">−</button>
+        <span class="portion-value" id="portion-value">1</span>
+        <button class="portion-btn" id="portion-plus" aria-label="Más porciones">+</button>
+      </div>
+      <div class="calories-estimate text-center mb-lg" id="modal-calories-total">
+        Total: <strong>0</strong> kcal
+      </div>
+      <button class="btn btn-primary btn-full" id="modal-add-btn">Añadir a comidas</button>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="data/foods.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
